@@ -1201,12 +1201,35 @@ async function runRiverWatch(useBrain) {
     const histMap = new Map((historyData.towns || []).map(t => [t.town, t]));
 
     const forecastsByTown = {};
-    await Promise.all(sheetRows.map(async (row) => {
+    for (const row of sheetRows) {
       const h = histMap.get(row.town);
       const lat = h?.grid_coords?.lat ?? h?.requested_coords?.lat ?? 52.5;
       const lon = h?.grid_coords?.lon ?? h?.requested_coords?.lon ?? -7.8;
-      forecastsByTown[row.town] = await fetchForecastPeak(lat, lon);
-    }));
+      let fc = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          fc = await fetchForecastPeak(lat, lon);
+          break;
+        } catch (err) {
+          if (String(err.message).includes("429") && attempt < 2) {
+            await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+          } else {
+            fc = {
+              peak_m3s: null,
+              peak_date: null,
+              window_days: [],
+              grid_lat: lat,
+              grid_lon: lon,
+              source_url: "",
+              error: err.message
+            };
+            break;
+          }
+        }
+      }
+      forecastsByTown[row.town] = fc;
+      await new Promise(r => setTimeout(r, 200));
+    }
 
     const plan = evaluateFloodPlan(sheetRows, historyData, forecastsByTown, warningFeed);
     renderPlan(plan);
