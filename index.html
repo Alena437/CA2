@@ -534,7 +534,6 @@ function renderPlan(plan) {
     tbody.appendChild(tr);
   }
   renderTownMap(plan);
-  document.getElementById("auditJson").textContent = JSON.stringify(plan, null, 2);
 }
 
 async function callBrain(provider, model, apiKey, question, plan) {
