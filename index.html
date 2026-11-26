@@ -353,4 +353,756 @@
         </div>
 
         <div class="actions-row">
-          <button id="askBtn" type="button">Fetch Live
+          <button id="askBtn" type="button">Fetch Live Data &amp; Answer</button>
+          <button id="rulesOnlyBtn" type="button" class="outline">Compute Rules Only (No AI Call)</button>
+          <button id="copyBriefBtn" type="button" class="outline">Copy Briefing</button>
+          <span id="copyStatus" class="muted"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="response" class="section">
+      <div class="section-head">
+        <h2>Recommendation</h2>
+        <span id="statusMsg" class="section-note">Ready</span>
+      </div>
+      <div id="aiAnswer" class="response-card muted">No question asked yet. Click "Fetch Live Data &amp; Answer" or "Compute Rules Only".</div>
+    </section>
+
+    <section id="plan" class="section">
+      <div class="section-head">
+        <h2>Computed Town Plan &amp; Working</h2>
+        <span id="crewSummary" class="section-note">Crews: Clonmel [None] | Mallow [None] | Athlone [None]</span>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-tile">
+          <div id="kpiBarriers" class="stat-num" style="color:var(--barriers-ink);">0</div>
+          <div class="stat-lbl">Towns at Barriers</div>
+        </div>
+        <div class="stat-tile">
+          <div id="kpiStandby" class="stat-num" style="color:var(--standby-ink);">0</div>
+          <div class="stat-lbl">Towns at Standby</div>
+        </div>
+        <div class="stat-tile">
+          <div id="kpiNormal" class="stat-num" style="color:var(--normal-ink);">0</div>
+          <div class="stat-lbl">Towns at Normal</div>
+        </div>
+        <div class="stat-tile">
+          <div id="kpiOverrides" class="stat-num">0</div>
+          <div class="stat-lbl">Active Sheet Overrides</div>
+        </div>
+      </div>
+
+      <div id="workingSummary" class="working-card muted">
+        Run a query to view the step-by-step working, data sources, forecast window dates, active overrides, crew assignment decisions, and 9-winter Area Manager figures.
+      </div>
+
+      <div id="townInspector" class="inspector-card muted">
+        <strong>Town Inspector:</strong> Click any row in the table or marker on the map to view full figures, county FIPS codes, assets, and historical winter counts for that town.
+      </div>
+
+      <div id="townMap"></div>
+
+      <div class="filter-row">
+        <button type="button" class="pill active filter-pill" data-filter="ALL">All (8)</button>
+        <button type="button" class="pill filter-pill" data-filter="Barriers">Barriers</button>
+        <button type="button" class="pill filter-pill" data-filter="Standby">Standby</button>
+        <button type="button" class="pill filter-pill" data-filter="Normal">Normal</button>
+        <button type="button" class="pill filter-pill" data-filter="EXCEPTIONS">Flags / Overrides / Warnings</button>
+        <input id="townSearch" type="search" placeholder="Filter by town, river, county..." />
+      </div>
+
+      <div class="table-wrap">
+        <table id="planTable">
+          <thead>
+            <tr>
+              <th>Town (River / County)</th>
+              <th>Forecast Peak (m&sup3;/s)</th>
+              <th>95th / 99th (m&sup3;/s)</th>
+              <th>Base &rarr; Final Level</th>
+              <th>Warnings &amp; Overrides</th>
+              <th>Crew / Action &amp; Notes</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="settings" class="section" style="border-bottom:none;">
+      <div class="section-head">
+        <h2>Settings (Browser Local Storage Only)</h2>
+        <span class="section-note">API keys stay in your browser and are never stored in code</span>
+      </div>
+      <div class="panel">
+        <div class="grid-2">
+          <div>
+            <label for="sheetCsvUrl">Published Google Sheet CSV URL</label>
+            <input
+              id="sheetCsvUrl"
+              type="url"
+              value="https://docs.google.com/spreadsheets/d/e/2PACX-1vQu44hYQypsVli20rt8pTOQ_OU2RL1SFCwj07MGxUPfKcp-KJLmRW6IwmbB5mujiT2JqxcmwSHwu7Yl/pub?gid=1483158688&single=true&output=csv"
+            />
+          </div>
+          <div>
+            <label for="provider">AI Provider</label>
+            <select id="provider">
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="groq">Groq</option>
+            </select>
+          </div>
+          <div>
+            <label for="model">Model Name</label>
+            <input id="model" type="text" value="gemini-2.5-flash-lite" />
+          </div>
+          <div>
+            <label for="apiKey">API Key</label>
+            <input id="apiKey" type="password" placeholder="Paste your provider API key" autocomplete="off" />
+          </div>
+        </div>
+        <div class="actions-row">
+          <button id="saveSettingsBtn" type="button">Save Settings</button>
+          <button id="forgetKeyBtn" type="button" class="outline">Forget Key</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+const DEFAULT_MODELS = {
+  gemini: "gemini-2.5-flash-lite",
+  openai: "gpt-4o-mini",
+  anthropic: "claude-haiku-4-5",
+  groq: "llama-3.3-70b-versatile"
+};
+
+const COUNTY_TO_FIPS = {
+  clare: "EI03",
+  cork: "EI04",
+  leitrim: "EI14",
+  roscommon: "EI24",
+  tipperary: "EI26",
+  westmeath: "EI29",
+  wexford: "EI30"
+};
+
+const CREW_AREAS = {
+  Clonmel: ["Clonmel", "Fermoy", "Enniscorthy"],
+  Mallow: ["Mallow", "Fermoy", "Bandon"],
+  Athlone: ["Athlone", "Carrick-on-Shannon", "Ennis"]
+};
+
+const LEVEL_RANK = { Normal: 0, Standby: 1, Barriers: 2 };
+const RANK_TO_LEVEL = ["Normal", "Standby", "Barriers"];
+const LEVEL_COLORS = { Normal: "#15803d", Standby: "#b45309", Barriers: "#b91c1c" };
+
+let latestPlan = null;
+let activeFilter = "ALL";
+let selectedTownName = null;
+let riverMap = null;
+let riverMarkersLayer = null;
+
+function loadSettings() {
+  const defaultSheetUrl = document.getElementById("sheetCsvUrl").value.trim();
+  const savedSheetUrl = localStorage.getItem("rw_sheet_url");
+  document.getElementById("sheetCsvUrl").value = savedSheetUrl || defaultSheetUrl;
+
+  const prov = localStorage.getItem("rw_provider") || "gemini";
+  document.getElementById("provider").value = prov;
+  document.getElementById("model").value = localStorage.getItem("rw_model") || DEFAULT_MODELS[prov];
+  document.getElementById("apiKey").value = localStorage.getItem("rw_api_key") || "";
+}
+
+document.getElementById("provider").addEventListener("change", (e) => {
+  const p = e.target.value;
+  document.getElementById("model").value = DEFAULT_MODELS[p] || "";
+});
+
+document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+  localStorage.setItem("rw_sheet_url", document.getElementById("sheetCsvUrl").value.trim());
+  localStorage.setItem("rw_provider", document.getElementById("provider").value);
+  localStorage.setItem("rw_model", document.getElementById("model").value.trim());
+  localStorage.setItem("rw_api_key", document.getElementById("apiKey").value.trim());
+  document.getElementById("statusMsg").textContent = "Saved in this browser.";
+});
+
+document.getElementById("forgetKeyBtn").addEventListener("click", () => {
+  localStorage.removeItem("rw_api_key");
+  document.getElementById("apiKey").value = "";
+  document.getElementById("statusMsg").textContent = "API key cleared from browser.";
+});
+
+document.querySelectorAll(".quick-q button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".quick-q button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("questionInput").value = btn.dataset.q;
+  });
+});
+
+document.querySelectorAll(".filter-pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilter = btn.dataset.filter;
+    if (latestPlan) renderTownTable(latestPlan.towns);
+  });
+});
+
+document.getElementById("townSearch").addEventListener("input", () => {
+  if (latestPlan) renderTownTable(latestPlan.towns);
+});
+
+document.getElementById("copyBriefBtn").addEventListener("click", async () => {
+  const copyStatus = document.getElementById("copyStatus");
+  const q = document.getElementById("questionInput").value.trim();
+  const ans = document.getElementById("aiAnswer").textContent.trim();
+  const crewTxt = document.getElementById("crewSummary").textContent.trim();
+  try {
+    await navigator.clipboard.writeText(`Question: ${q}\n\n${ans}\n\n${crewTxt}`);
+    copyStatus.textContent = "Copied to clipboard.";
+  } catch (e) {
+    copyStatus.textContent = "Clipboard copy blocked by browser.";
+  }
+});
+
+function parseCsvRow(line) {
+  const out = [];
+  let cur = "", inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur); cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function parseSheetCsv(csvText) {
+  const lines = csvText.trim().split(/\r?\n/).filter(Boolean);
+  const headers = parseCsvRow(lines[0]).map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = parseCsvRow(line);
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h] = (vals[idx] ?? "").trim(); });
+    obj.barrier_sets = Number(obj.barrier_sets || 0);
+    obj.pumps = Number(obj.pumps || 0);
+    obj.sandbags = Number(obj.sandbags || 0);
+    obj.staff_on_call = Number(obj.staff_on_call || 0);
+    obj.flow_override_m3s = obj.flow_override_m3s === "" ? null : Number(obj.flow_override_m3s);
+    obj.warning_override = (obj.warning_override || "").trim().toLowerCase();
+    return obj;
+  });
+}
+
+async function fetchForecastPeak(lat, lon) {
+  const url = `https://flood-api.open-meteo.com/v1/flood?latitude=${lat}&longitude=${lon}&daily=river_discharge&forecast_days=3`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Open-Meteo forecast error ${res.status}`);
+  const data = await res.json();
+  const times = data?.daily?.time || [];
+  const flows = data?.daily?.river_discharge || [];
+  let peak = -Infinity, peakDate = null;
+  flows.forEach((v, i) => {
+    if (typeof v === "number" && !Number.isNaN(v) && v > peak) {
+      peak = v;
+      peakDate = times[i] || null;
+    }
+  });
+  return {
+    peak_m3s: Number.isFinite(peak) ? Number(peak.toFixed(2)) : null,
+    peak_date: peakDate,
+    window_days: times.slice(0, 3),
+    grid_lat: data.latitude,
+    grid_lon: data.longitude,
+    source_url: url
+  };
+}
+
+async function fetchRainWarningsNext48h() {
+  const url = "https://www.met.ie/Open_Data/json/warning_IRELAND.json";
+  const now = Date.now();
+  const cutoff = now + 48 * 3600 * 1000;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    const items = Array.isArray(raw) ? raw : (raw.warnings || raw.features || []);
+    const matched = [];
+
+    for (const w of items) {
+      const textBlob = `${w.type || ""} ${w.headline || ""} ${w.description || ""} ${w.title || ""}`.toLowerCase();
+      const isRain = textBlob.includes("rain");
+      const levelRaw = String(w.level || w.severity || w.colour || w.color || "").toLowerCase();
+      let severity = "other";
+      if (levelRaw.includes("red") || textBlob.includes("status red")) severity = "red";
+      else if (levelRaw.includes("orange") || textBlob.includes("status orange")) severity = "orange";
+      else if (levelRaw.includes("yellow") || textBlob.includes("status yellow")) severity = "yellow";
+
+      const startMs = Date.parse(w.start || w.validFrom || w.issued || "");
+      const endMs = Date.parse(w.expiry || w.end || w.validTo || "");
+      const activeIn48h =
+        (Number.isNaN(startMs) || startMs <= cutoff) &&
+        (Number.isNaN(endMs) || endMs >= now);
+
+      const regions = Array.isArray(w.regions) ? w.regions : (Array.isArray(w.counties) ? w.counties : []);
+      matched.push({
+        id: w.id || w.warningId || "",
+        isRain,
+        severity,
+        activeIn48h,
+        regions: regions.map(r => String(r).toUpperCase()),
+        headline: w.headline || w.type || "Weather warning",
+        expiry: w.expiry || w.end || ""
+      });
+    }
+    return {
+      status: "live",
+      fetched_at: new Date().toISOString(),
+      window_end_48h: new Date(cutoff).toISOString(),
+      source_url: url,
+      warnings: matched
+    };
+  } catch (err) {
+    return {
+      status: "unavailable_in_browser",
+      error: err.message,
+      fetched_at: new Date().toISOString(),
+      window_end_48h: new Date(cutoff).toISOString(),
+      source_url: url,
+      warnings: []
+    };
+  }
+}
+
+function getTownFipsCodes(townRow) {
+  const codes = new Set();
+  const primary = COUNTY_TO_FIPS[(townRow.county || "").toLowerCase()];
+  if (primary) codes.add(primary);
+  const notesLower = (townRow.notes || "").toLowerCase();
+  for (const [countyName, fips] of Object.entries(COUNTY_TO_FIPS)) {
+    if (notesLower.includes(countyName)) codes.add(fips);
+  }
+  return Array.from(codes);
+}
+
+function evaluateFloodPlan(sheetRows, historyData, forecastsByTown, warningFeed) {
+  const histMap = new Map((historyData.towns || []).map(t => [t.town, t]));
+  const townsComputed = sheetRows.map(row => {
+    const hist = histMap.get(row.town) || {};
+    const fc = forecastsByTown[row.town] || {};
+    const fipsCodes = getTownFipsCodes(row);
+
+    const activeWarnings = (warningFeed.warnings || []).filter(w =>
+      w.activeIn48h && w.regions.some(r => fipsCodes.includes(r))
+    );
+    const rainOrangeRed = activeWarnings.filter(w => w.isRain && (w.severity === "orange" || w.severity === "red"));
+    const yellowWarnings = activeWarnings.filter(w => w.severity === "yellow");
+
+    const usedOverrideFlow = row.flow_override_m3s !== null && !Number.isNaN(row.flow_override_m3s);
+    const effectivePeak = usedOverrideFlow ? row.flow_override_m3s : fc.peak_m3s;
+
+    const p95 = Number(hist.p95_m3s ?? 0);
+    const p99 = Number(hist.p99_m3s ?? 0);
+
+    let baseLevel = "Normal";
+    if (typeof effectivePeak === "number" && !Number.isNaN(effectivePeak)) {
+      if (effectivePeak >= p99) baseLevel = "Barriers";
+      else if (effectivePeak >= p95) baseLevel = "Standby";
+    }
+
+    const overrideWarn = (row.warning_override === "orange" || row.warning_override === "red") ? row.warning_override : null;
+    const hasBumpWarning = rainOrangeRed.length > 0 || Boolean(overrideWarn);
+    const bumpedLevel = hasBumpWarning
+      ? RANK_TO_LEVEL[Math.min(2, LEVEL_RANK[baseLevel] + 1)]
+      : baseLevel;
+
+    const pctAboveP99 = p99 > 0 ? ((effectivePeak - p99) / p99) * 100 : -999;
+    const noBarrierSet = row.barrier_sets <= 0;
+
+    let finalLevel = bumpedLevel;
+    const flags = [];
+    if (bumpedLevel === "Barriers" && noBarrierSet) {
+      finalLevel = "Standby";
+      flags.push("No barrier set available (Rule 7): cannot erect barriers; gets every Standby measure and flagged to Area Manager.");
+    }
+
+    return {
+      ...row,
+      hist_events_9w: hist.total_events_2016_17_to_2024_25 ?? null,
+      hist_first_4w: hist.first_4_winters_events ?? null,
+      hist_last_4w: hist.last_4_winters_events ?? null,
+      fips_codes: fipsCodes,
+      forecast_peak_m3s: fc.peak_m3s,
+      forecast_peak_date: fc.peak_date,
+      forecast_window_days: fc.window_days || [],
+      grid_coords: { lat: fc.grid_lat, lon: fc.grid_lon },
+      used_flow_override: usedOverrideFlow,
+      effective_peak_m3s: effectivePeak,
+      p95_m3s: p95,
+      p99_m3s: p99,
+      pct_above_p99: Number(pctAboveP99.toFixed(2)),
+      rain_orange_red_warnings: rainOrangeRed,
+      yellow_warnings: yellowWarnings,
+      override_warning: overrideWarn,
+      base_level: baseLevel,
+      bumped_level: bumpedLevel,
+      final_level: finalLevel,
+      assigned_crew: null,
+      ranking_reason: bumpedLevel === "Barriers"
+        ? `${pctAboveP99.toFixed(2)}% vs P99 (${effectivePeak} vs ${p99} m\u00b3/s)`
+        : null,
+      flags
+    };
+  });
+
+  const crewAssignments = { Clonmel: [], Mallow: [], Athlone: [] };
+  const crewDecisionLog = [];
+  const barrierCandidates = townsComputed
+    .filter(t => t.bumped_level === "Barriers" && t.barrier_sets > 0)
+    .sort((a, b) => {
+      if (b.pct_above_p99 !== a.pct_above_p99) return b.pct_above_p99 - a.pct_above_p99;
+      return (b.effective_peak_m3s || 0) - (a.effective_peak_m3s || 0);
+    });
+
+  for (const t of barrierCandidates) {
+    const eligibleCrews = Object.keys(CREW_AREAS).filter(crewHome => {
+      if (crewAssignments[crewHome].length >= 2) return false;
+      if (crewHome === "Mallow" && (t.notes || "").toLowerCase().includes("mallow crew can work in mallow only")) {
+        return t.town === "Mallow";
+      }
+      return CREW_AREAS[crewHome].includes(t.town);
+    });
+
+    if (eligibleCrews.length > 0) {
+      const chosenCrew = eligibleCrews.includes(t.town) ? t.town : eligibleCrews[0];
+      crewAssignments[chosenCrew].push(t.town);
+      t.assigned_crew = chosenCrew;
+      t.final_level = "Barriers";
+      crewDecisionLog.push(`${t.town} (${t.ranking_reason}) -> assigned ${chosenCrew} crew (${crewAssignments[chosenCrew].length}/2 slots used).`);
+    } else {
+      t.final_level = "Standby";
+      const reason = "No barrier set available (Rule 7) or no eligible crew with spare capacity (Rule 6): gets every Standby measure and flagged to Area Manager.";
+      t.flags.push(reason);
+      crewDecisionLog.push(`${t.town} (${t.ranking_reason}) -> Standby + flagged to Area Manager (${reason})`);
+    }
+  }
+
+  const rankedStudy = [...(historyData.towns || [])].sort(
+    (a, b) => (b.total_events_2016_17_to_2024_25 || 0) - (a.total_events_2016_17_to_2024_25 || 0)
+  );
+
+  const activeOverrides = townsComputed
+    .filter(t => t.used_flow_override || t.override_warning)
+    .map(t => ({
+      town: t.town,
+      flow_override_m3s: t.used_flow_override ? t.effective_peak_m3s : null,
+      warning_override: t.override_warning || null
+    }));
+
+  return {
+    computed_at: new Date().toISOString(),
+    sources_used: {
+      team_sheet: "Live Google Sheet CSV (fetched with cache-buster on every query)",
+      forecast: "Open-Meteo Global Flood API /v1/flood (daily river_discharge, 3-day forecast window)",
+      warnings: warningFeed.status === "live"
+        ? "Met \u00c9ireann warning_IRELAND.json (live)"
+        : `Met \u00c9ireann warning_IRELAND.json (${warningFeed.status}: ${warningFeed.error || "CORS/network blocked in browser"}; Sheet warning_override still applied)`,
+      history_summary: historyData.source || "Precomputed 2016-01-01 to 2025-12-31 summary (river_watch_summary.json)"
+    },
+    warning_feed_status: warningFeed.status,
+    active_rehearsal_overrides: activeOverrides,
+    crew_assignments: crewAssignments,
+    crew_decision_log: crewDecisionLog,
+    towns: townsComputed,
+    area_manager_ranking: rankedStudy,
+    area_manager_event_count_limitation: "Counting high-flow events (runs of consecutive days >= 99th percentile in winters 1 Oct - 31 Mar, 2016/17 to 2024/25) does not show event duration in days, peak flow magnitude, flood damage, or existing defences."
+  };
+}
+
+function renderInspector(t) {
+  selectedTownName = t.town;
+  const el = document.getElementById("townInspector");
+  el.innerHTML = `
+    <strong>Town Inspector &mdash; ${t.town}</strong> (${t.river} &middot; ${t.county} &middot; FIPS: ${t.fips_codes.join(", ") || "N/A"})<br>
+    <strong>Level:</strong> <span class="badge b-${t.final_level}">${t.final_level}</span> (Base: ${t.base_level}, Bumped: ${t.bumped_level}) |
+    <strong>Effective Peak:</strong> ${t.effective_peak_m3s ?? "N/A"} m&sup3;/s (${t.used_flow_override ? "Sheet flow_override_m3s" : `Open-Meteo peak ${t.forecast_peak_date || ""}`}) |
+    <strong>P95 / P99:</strong> ${t.p95_m3s} / ${t.p99_m3s} m&sup3;/s (${t.pct_above_p99 >= 0 ? `+${t.pct_above_p99}%` : `${t.pct_above_p99}%`} vs P99)<br>
+    <strong>Sheet Assets:</strong> Crew base: ${t.crew_based_here || "no"} &middot; Barrier sets: ${t.barrier_sets} &middot; Pumps: ${t.pumps} &middot; Sandbags: ${t.sandbags} &middot; On-call staff: ${t.staff_on_call}<br>
+    <strong>9-Winter Study (16/17&ndash;24/25):</strong> ${t.hist_events_9w ?? "N/A"} events (first 4 winters: ${t.hist_first_4w ?? "N/A"}, last 4 winters: ${t.hist_last_4w ?? "N/A"})<br>
+    <strong>Notes:</strong> ${t.notes || "&mdash;"} ${t.flags.length ? `<br><strong>Flag:</strong> ${t.flags.join(" ")}` : ""}
+  `;
+  if (latestPlan) renderTownTable(latestPlan.towns);
+}
+
+function renderTownTable(towns) {
+  const q = (document.getElementById("townSearch").value || "").trim().toLowerCase();
+  const tbody = document.querySelector("#planTable tbody");
+  tbody.innerHTML = "";
+
+  const filtered = (towns || []).filter(t => {
+    const hasException = t.flags.length > 0 || t.used_flow_override || Boolean(t.override_warning) || t.rain_orange_red_warnings.length > 0;
+    if (activeFilter !== "ALL" && activeFilter !== "EXCEPTIONS" && t.final_level !== activeFilter) return false;
+    if (activeFilter === "EXCEPTIONS" && !hasException) return false;
+    if (q) {
+      const hay = `${t.town} ${t.river} ${t.county} ${t.notes || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  for (const t of filtered) {
+    const warnText = [
+      ...t.rain_orange_red_warnings.map(w => `${w.severity.toUpperCase()} rain (${w.regions.join(",")})`),
+      t.override_warning ? `override: ${t.override_warning}` : "",
+      ...t.yellow_warnings.map(w => `yellow note (${w.regions.join(",")})`)
+    ].filter(Boolean).join("; ") || (latestPlan?.warning_feed_status === "live" ? "None" : "Live feed unavailable in browser");
+
+    const tr = document.createElement("tr");
+    tr.className = `town-row${selectedTownName === t.town ? " selected" : ""}`;
+    tr.innerHTML = `
+      <td><strong>${t.town}</strong><br><span class="muted">${t.river} &middot; ${t.county} (${t.fips_codes.join(",")})</span></td>
+      <td>${t.effective_peak_m3s ?? "N/A"} m&sup3;/s<br><span class="muted">${t.used_flow_override ? "flow_override_m3s (rehearsal)" : `live peak ${t.forecast_peak_date || ""}`}</span></td>
+      <td>${t.p95_m3s} / ${t.p99_m3s}<br><span class="muted">${t.pct_above_p99 >= 0 ? `+${t.pct_above_p99}%` : `${t.pct_above_p99}%`} vs P99</span></td>
+      <td><span class="muted">${t.base_level} &rarr;</span> <span class="badge b-${t.final_level}">${t.final_level}</span></td>
+      <td class="muted">${warnText}</td>
+      <td class="muted">
+        ${t.assigned_crew ? `<strong>Crew: ${t.assigned_crew}</strong><br>` : ""}
+        ${t.flags.length ? `<strong>Flag:</strong> ${t.flags.join(" ")}<br>` : ""}
+        <em>Notes:</em> ${t.notes || "&mdash;"}
+      </td>
+    `;
+    tr.addEventListener("click", () => renderInspector(t));
+    tbody.appendChild(tr);
+  }
+}
+
+function renderTownMap(plan) {
+  try {
+    if (typeof L === "undefined") return;
+    if (!riverMap) {
+      riverMap = L.map("townMap").setView([52.85, -7.85], 7);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(riverMap);
+      riverMarkersLayer = L.layerGroup().addTo(riverMap);
+    }
+    riverMarkersLayer.clearLayers();
+
+    for (const t of (plan.towns || [])) {
+      const lat = t.grid_coords?.lat;
+      const lon = t.grid_coords?.lon;
+      if (typeof lat !== "number" || typeof lon !== "number") continue;
+
+      const color = LEVEL_COLORS[t.final_level] || "#000000";
+      const marker = L.circleMarker([lat, lon], {
+        radius: selectedTownName === t.town ? 12 : 9,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.92
+      });
+
+      marker.bindPopup(
+        `<strong>${t.town}</strong> (${t.river})<br>` +
+        `Level: <strong>${t.final_level}</strong> (base: ${t.base_level})<br>` +
+        `Peak: ${t.effective_peak_m3s ?? "N/A"} m&sup3;/s | P95: ${t.p95_m3s} | P99: ${t.p99_m3s}<br>` +
+        `Crew: ${t.assigned_crew || "None"}` +
+        (t.flags?.length ? `<br><em>${t.flags.join(" ")}</em>` : "")
+      );
+      marker.on("click", () => renderInspector(t));
+      marker.addTo(riverMarkersLayer);
+    }
+  } catch (e) {}
+}
+
+function renderPlan(plan) {
+  latestPlan = plan;
+  const barriersCount = plan.towns.filter(t => t.final_level === "Barriers").length;
+  const standbyCount = plan.towns.filter(t => t.final_level === "Standby").length;
+  const normalCount = plan.towns.filter(t => t.final_level === "Normal").length;
+
+  document.getElementById("kpiBarriers").textContent = barriersCount;
+  document.getElementById("kpiStandby").textContent = standbyCount;
+  document.getElementById("kpiNormal").textContent = normalCount;
+  document.getElementById("kpiOverrides").textContent = plan.active_rehearsal_overrides.length;
+
+  const top = plan.area_manager_ranking[0];
+  document.getElementById("crewSummary").innerHTML =
+    `<strong>Crews (max 2/night):</strong> ` +
+    `Clonmel [${plan.crew_assignments.Clonmel.join(", ") || "None"}] &middot; ` +
+    `Mallow [${plan.crew_assignments.Mallow.join(", ") || "None"}] &middot; ` +
+    `Athlone [${plan.crew_assignments.Athlone.join(", ") || "None"}]` +
+    (top ? ` &middot; <strong>Top 9w:</strong> ${top.town} (${top.total_events_2016_17_to_2024_25})` : "");
+
+  const overrideSummary = plan.active_rehearsal_overrides.length
+    ? plan.active_rehearsal_overrides.map(o => `${o.town} [flow=${o.flow_override_m3s ?? "live"}, warn=${o.warning_override ?? "none"}]`).join("; ")
+    : "None (all live forecast peaks and live weather warnings used)";
+
+  const firstTownDays = (plan.towns[0]?.forecast_window_days || []).join(" to ") || "live 3-day window";
+  const crewLogHtml = plan.crew_decision_log.length
+    ? `<li><strong>Barrier Crew Ranking &amp; Assignment (Rule 6 &amp; Rule 7):</strong> ${plan.crew_decision_log.join(" | ")}</li>`
+    : `<li><strong>Barrier Crew Ranking &amp; Assignment:</strong> No towns currently require barrier erection.</li>`;
+
+  document.getElementById("workingSummary").innerHTML = `
+    <strong>How This Was Worked Out (Provenance &amp; Rule Trace):</strong>
+    <ul>
+      <li><strong>Computed At:</strong> ${plan.computed_at} | <strong>Forecast Window:</strong> ${firstTownDays} | <strong>48h Warning Cutoff:</strong> next 48 hours from query time.</li>
+      <li><strong>Sources:</strong> ${plan.sources_used.team_sheet}; ${plan.sources_used.forecast}; ${plan.sources_used.warnings}; ${plan.sources_used.history_summary}.</li>
+      <li><strong>Rehearsal Overrides Active:</strong> ${overrideSummary}.</li>
+      ${crewLogHtml}
+      <li><strong>Area Manager Study Basis &amp; Limit:</strong> Winters <code>1 Oct &ndash; 31 Mar</code>, <code>2016/17&ndash;2024/25</code>. Top town: <strong>${top ? `${top.town} (${top.total_events_2016_17_to_2024_25} events; first 4: ${top.first_4_winters_events}, last 4: ${top.last_4_winters_events})` : "N/A"}</strong>. Limitation: ${plan.area_manager_event_count_limitation}</li>
+    </ul>
+  `;
+
+  renderTownTable(plan.towns);
+  renderTownMap(plan);
+}
+
+async function callBrain(provider, model, apiKey, question, plan) {
+  const systemPrompt = `You are River Watch, a flood-response decision-support assistant for eight Irish towns.
+Rules:
+1. Rely ONLY on the provided JSON plan and data sources; never invent numbers or dates.
+2. Answer Duty Officer questions (tonight's plan, specific town levels/reasons, what-if overrides) and Area Manager questions (flood-defence study priority, first 4 vs last 4 winters, and one limitation of event counts).
+3. Rule 9 scope check: if asked about coastal/tidal flooding, road closures, insurance, or an individual home (e.g., "will my house flood"), state clearly that this is out of scope and goes to the council's area office.
+4. Always state clearly when any rehearsal override (flow_override_m3s or warning_override) is active, show the numbers, dates/windows, and sources used, and end with a reminder that AI can make mistakes and a person makes the final decision.`;
+
+  const userContent = `Question: ${question}\n\nComputed Flood Plan State:\n${JSON.stringify(plan)}`;
+
+  if (provider === "openai" || provider === "groq") {
+    const endpoint = provider === "openai"
+      ? "https://api.openai.com/v1/chat/completions"
+      : "https://api.groq.com/openai/v1/chat/completions";
+    const r = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userContent }]
+      })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j?.error?.message || `LLM error ${r.status}`);
+    return j.choices?.[0]?.message?.content || "";
+  }
+
+  if (provider === "gemini") {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const r = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ parts: [{ text: userContent }] }],
+        generationConfig: { temperature: 0.2 }
+      })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j?.error?.message || `Gemini error ${r.status}`);
+    return j.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  }
+
+  if (provider === "anthropic") {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1200,
+        temperature: 0.2,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userContent }]
+      })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j?.error?.message || `Anthropic error ${r.status}`);
+    return (j.content || []).map(c => c.text || "").join("\n");
+  }
+
+  throw new Error("Unsupported provider");
+}
+
+async function runRiverWatch(useBrain) {
+  const statusEl = document.getElementById("statusMsg");
+  const answerEl = document.getElementById("aiAnswer");
+  const sheetUrl = document.getElementById("sheetCsvUrl").value.trim();
+  const question = document.getElementById("questionInput").value.trim();
+
+  if (!sheetUrl) {
+    alert("Please enter your published Google Sheet CSV URL in Settings first.");
+    return;
+  }
+
+  try {
+    statusEl.textContent = "Fetching live Sheet, Open-Meteo forecasts, Met \u00c9ireann warnings, and history summary...";
+    const [sheetRes, histRes, warningFeed] = await Promise.all([
+      fetch(`${sheetUrl}${sheetUrl.includes("?") ? "&" : "?"}t=${Date.now()}`),
+      fetch(`./river_watch_summary.json?t=${Date.now()}`),
+      fetchRainWarningsNext48h()
+    ]);
+
+    if (!sheetRes.ok) throw new Error(`Google Sheet fetch failed (${sheetRes.status}). Check File -> Share -> Publish to web (CSV).`);
+    if (!histRes.ok) throw new Error(`Could not load river_watch_summary.json (${histRes.status}). Upload it to your repo.`);
+
+    const sheetRows = parseSheetCsv(await sheetRes.text());
+    const historyData = await histRes.json();
+    const histMap = new Map((historyData.towns || []).map(t => [t.town, t]));
+
+    const forecastsByTown = {};
+    await Promise.all(sheetRows.map(async (row) => {
+      const h = histMap.get(row.town);
+      const lat = h?.grid_coords?.lat ?? h?.requested_coords?.lat ?? 52.5;
+      const lon = h?.grid_coords?.lon ?? h?.requested_coords?.lon ?? -7.8;
+      forecastsByTown[row.town] = await fetchForecastPeak(lat, lon);
+    }));
+
+    const plan = evaluateFloodPlan(sheetRows, historyData, forecastsByTown, warningFeed);
+    renderPlan(plan);
+
+    if (!useBrain) {
+      answerEl.textContent = "Computed rules and live data without calling an AI model. AI can make mistakes; a person makes the final decision.";
+      statusEl.textContent = "Updated live (rules only).";
+      return;
+    }
+
+    const provider = document.getElementById("provider").value;
+    const model = document.getElementById("model").value.trim();
+    const apiKey = document.getElementById("apiKey").value.trim();
+    if (!apiKey) {
+      answerEl.textContent = "Paste an API key in Settings (or click 'Compute Rules Only') to generate a natural-language explanation. AI can make mistakes; a person makes the final decision.";
+      statusEl.textContent = "No API key provided.";
+      return;
+    }
+
+    statusEl.textContent = `Asking ${provider} (${model})...`;
+    const reply = await callBrain(provider, model, apiKey, question, plan);
+    answerEl.textContent = reply;
+    statusEl.textContent = `Live answer generated at ${new Date().toLocaleTimeString()}.`;
+  } catch (err) {
+    answerEl.textContent = `Error: ${err.message}\n\nAI can make mistakes; a person makes the final decision.`;
+    statusEl.textContent = "Error occurred.";
+  }
+}
+
+document.getElementById("askBtn").addEventListener("click", () => runRiverWatch(true));
+document.getElementById("rulesOnlyBtn").addEventListener("click", () => runRiverWatch(false));
+loadSettings();
+</script>
+</body>
+</html>
