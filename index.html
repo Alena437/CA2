@@ -8,19 +8,30 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f7f8fa;
-      --ink: #0f172a;
-      --muted: #5b667a;
-      --line: #e4e8ef;
-      --accent: #000000;
-      --accent-ink: #ffffff;
-      --normal-bg: #ecfdf3;
-      --normal-ink: #15803d;
-      --standby-bg: #fffbeb;
-      --standby-ink: #b45309;
-      --barriers-bg: #fef2f2;
-      --barriers-ink: #b91c1c;
+      --bg: #f8f9fc;
+      --card: #ffffff;
+      --soft: #eef2ff;
+      --ink: #111827;
+      --muted: #556077;
+      --line: #e2e7f2;
+      --primary: #111827;
+      --primary-ink: #ffffff;
+      --violet: #6d28d9;
+      --violet-soft: #f3e8ff;
+      --sky: #0284c7;
+      --sky-soft: #e0f2fe;
+      --amber-accent: #d97706;
+      --amber-soft: #fef3c7;
+      --emerald-accent: #059669;
+      --emerald-soft: #d1fae5;
+      --rose-accent: #e11d48;
+      --rose-soft: #ffe4e6;
+      --normal-bg: #dcfce7;
+      --normal-ink: #166534;
+      --standby-bg: #fef3c7;
+      --standby-ink: #92400e;
+      --barriers-bg: #ffe4e6;
+      --barriers-ink: #9f1239;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -31,16 +42,16 @@
       color: var(--ink);
       line-height: 1.55;
     }
-    .sticky-header {
+    .top-nav {
       position: sticky;
       top: 0;
       z-index: 40;
       background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
     }
-    .nav-inner {
-      max-width: 1120px;
+    .nav-wrap {
+      max-width: 1140px;
       margin: 0 auto;
       padding: 14px 20px;
       display: flex;
@@ -50,19 +61,24 @@
       gap: 14px;
     }
     .brand {
-      font-weight: 800;
-      font-size: 1.05rem;
-      letter-spacing: -0.01em;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: -0.015em;
     }
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--accent);
-      display: inline-block;
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #6d28d9, #0284c7 60%, #10b981);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 800;
     }
     .nav-links {
       display: flex;
@@ -75,93 +91,97 @@
       color: var(--muted);
       text-decoration: none;
     }
-    .nav-links a:hover { color: var(--ink); }
+    .nav-links a:hover { color: var(--violet); }
     .container {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
-      padding: 0 20px 48px;
+      padding: 24px 20px 56px;
     }
-    .hero {
-      padding: 44px 0 28px;
-      border-bottom: 1px solid var(--line);
+    .hero-banner {
+      background: linear-gradient(125deg, #f3e8ff 0%, #e0f2fe 52%, #ecfdf5 100%);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 32px 28px;
+      margin-bottom: 24px;
     }
-    .hero-tag {
+    .hero-kicker {
+      display: inline-block;
+      background: #ffffff;
+      color: var(--violet);
+      border: 1px solid #ddd6fe;
+      border-radius: 999px;
+      padding: 4px 12px;
       font-size: 0.78rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      margin-bottom: 10px;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
     }
     h1 {
-      margin: 0 0 14px;
-      font-size: clamp(2rem, 4.2vw, 3rem);
-      line-height: 1.1;
+      margin: 0 0 10px;
+      font-size: clamp(1.9rem, 3.8vw, 2.75rem);
+      line-height: 1.12;
       letter-spacing: -0.025em;
     }
-    .hero-sub {
-      max-width: 740px;
-      color: var(--muted);
-      font-size: 1.05rem;
-      margin: 0 0 20px;
+    .hero-desc {
+      max-width: 760px;
+      color: #334155;
+      font-size: 1.02rem;
+      margin: 0 0 18px;
     }
-    .disclaimer-bar {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 10px;
+    .disclaimer-box {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--violet);
+      border-radius: 12px;
       padding: 12px 16px;
       font-size: 0.9rem;
-      color: var(--ink);
     }
     .section {
-      padding: 34px 0;
-      border-bottom: 1px solid var(--line);
+      margin-bottom: 24px;
     }
-    .section-head {
+    .section-header {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: baseline;
       gap: 8px;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
     h2 {
       margin: 0;
-      font-size: 1.5rem;
+      font-size: 1.4rem;
       letter-spacing: -0.015em;
     }
-    .section-note {
-      font-size: 0.88rem;
+    .section-sub {
+      font-size: 0.86rem;
       color: var(--muted);
     }
-    .stats-strip {
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 4px 16px rgba(17, 24, 39, 0.03);
+    }
+    .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 14px;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
-    .stat-tile {
-      background: var(--surface);
+    .kpi-card {
+      border-radius: 16px;
+      padding: 16px 18px;
       border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 16px;
+      background: var(--card);
     }
-    .stat-num {
-      font-size: 1.8rem;
-      font-weight: 800;
-      line-height: 1.15;
-    }
-    .stat-lbl {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 20px;
-    }
+    .kpi-card.k-barriers { background: #fff1f2; border-color: #fecdd3; }
+    .kpi-card.k-standby { background: #fffbeb; border-color: #fde68a; }
+    .kpi-card.k-normal { background: #ecfdf5; border-color: #a7f3d0; }
+    .kpi-card.k-overrides { background: #eff6ff; border-color: #bfdbfe; }
+    .kpi-val { font-size: 1.85rem; font-weight: 800; line-height: 1.1; }
+    .kpi-lbl { font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-top: 4px; }
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -169,7 +189,7 @@
     }
     label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -178,43 +198,52 @@
     }
     input, select, textarea {
       width: 100%;
-      background: #ffffff;
+      background: #f8fafc;
       color: var(--ink);
-      border: 1px solid #cfd6e2;
-      border-radius: 8px;
+      border: 1px solid #d5dde9;
+      border-radius: 10px;
       padding: 10px 12px;
       font-family: inherit;
       font-size: 0.95rem;
     }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--violet);
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.12);
+    }
     textarea { min-height: 76px; resize: vertical; }
     button {
       font-family: inherit;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
       border-radius: 999px;
       padding: 10px 18px;
-      border: 1px solid var(--accent);
-      background: var(--accent);
-      color: var(--accent-ink);
+      border: 1px solid transparent;
       cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
     }
-    button:hover { opacity: 0.88; }
-    button.outline {
+    button:hover { opacity: 0.92; transform: translateY(-1px); }
+    button.primary {
+      background: linear-gradient(135deg, #6d28d9, #2563eb);
+      color: #ffffff;
+    }
+    button.secondary {
       background: #ffffff;
       color: var(--ink);
-      border-color: #cfd6e2;
+      border-color: #d5dde9;
     }
-    button.pill {
+    button.chip {
       padding: 7px 14px;
-      font-size: 0.84rem;
-      background: #ffffff;
-      color: var(--ink);
-      border-color: #cfd6e2;
+      font-size: 0.83rem;
+      background: #f1f5f9;
+      color: #334155;
+      border-color: #e2e8f0;
     }
-    button.pill.active {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
+    button.chip.active {
+      background: var(--violet-soft);
+      color: var(--violet);
+      border-color: #c4b5fd;
     }
     .actions-row {
       display: flex;
@@ -223,54 +252,55 @@
       gap: 10px;
       margin-top: 14px;
     }
-    .response-card {
-      background: #ffffff;
+    .answer-panel {
+      background: #fafbff;
       border: 1px solid var(--line);
       border-radius: 14px;
-      padding: 20px;
+      padding: 18px 20px;
       white-space: pre-wrap;
-      font-size: 0.98rem;
+      font-size: 0.97rem;
     }
-    .working-card {
-      background: var(--surface);
+    .working-panel {
+      background: #f8fafc;
       border: 1px solid var(--line);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 16px 18px;
-      margin-bottom: 18px;
-      font-size: 0.9rem;
+      margin-bottom: 16px;
+      font-size: 0.89rem;
     }
-    .working-card ul { margin: 8px 0 0 18px; padding: 0; }
-    .inspector-card {
-      background: #ffffff;
-      border: 1px solid var(--line);
-      border-radius: 12px;
+    .working-panel ul { margin: 8px 0 0 18px; padding: 0; }
+    .inspector-panel {
+      background: linear-gradient(120deg, #faf5ff 0%, #f0f9ff 100%);
+      border: 1px solid #ddd6fe;
+      border-radius: 14px;
       padding: 16px 18px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       font-size: 0.9rem;
     }
     #townMap {
       height: 360px;
-      border-radius: 14px;
+      border-radius: 16px;
       border: 1px solid var(--line);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .filter-row {
+    .filter-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
       margin-bottom: 14px;
     }
-    .filter-row input[type="search"] {
+    .filter-bar input[type="search"] {
       max-width: 240px;
       border-radius: 999px;
       padding: 7px 14px;
       font-size: 0.88rem;
+      background: #ffffff;
     }
-    .table-wrap {
+    .table-box {
       overflow-x: auto;
       border: 1px solid var(--line);
-      border-radius: 12px;
+      border-radius: 14px;
       background: #ffffff;
     }
     table {
@@ -285,14 +315,14 @@
       vertical-align: top;
     }
     th {
-      background: var(--surface);
-      font-size: 0.78rem;
+      background: #f8fafc;
+      font-size: 0.77rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
     }
     tr.town-row { cursor: pointer; }
-    tr.town-row:hover { background: #f8fafc; }
+    tr.town-row:hover { background: #faf5ff; }
     tr.town-row.selected { background: #eff6ff; }
     .badge {
       display: inline-block;
@@ -308,11 +338,11 @@
   </style>
 </head>
 <body>
-  <header class="sticky-header">
-    <div class="nav-inner">
+  <header class="top-nav">
+    <div class="nav-wrap">
       <div class="brand">
-        <span class="brand-dot"></span>
-        <span>RIVER WATCH</span>
+        <span class="brand-mark">RW</span>
+        <span>River Watch</span>
       </div>
       <nav class="nav-links">
         <a href="#ask">Ask</a>
@@ -324,118 +354,122 @@
   </header>
 
   <main class="container">
-    <section class="hero">
-      <div class="hero-tag">Flood Response Decision Support &middot; Eight Irish Towns</div>
-      <h1>Clear operational guidance from live river &amp; warning feeds.</h1>
-      <p class="hero-sub">
-        Combines your published Google Sheet, live Open-Meteo river discharge forecasts, Met &Eacute;ireann rain warnings, and your 2016&ndash;2025 winter flow summary to support Duty Officer and Area Manager decisions.
+    <section class="hero-banner">
+      <div class="hero-kicker">Flood Response Decision Support &middot; Eight Irish Towns</div>
+      <h1>River Watch Operational Hub</h1>
+      <p class="hero-desc">
+        Live Google Sheet assets &amp; rehearsal overrides, Open-Meteo 3-day river discharge forecasts, Met &Eacute;ireann rain warnings, and 2016&ndash;2025 winter high-flow event history in one clear workspace.
       </p>
-      <div class="disclaimer-bar">
+      <div class="disclaimer-box">
         <strong>AI can make mistakes; a person makes the final decision.</strong> River Watch recommends levels, crew allocations, and flood-defence study priorities from live data and The Flood Plan; the Duty Officer or Area Manager makes the final operational decision.
       </div>
     </section>
 
     <section id="ask" class="section">
-      <div class="section-head">
+      <div class="section-header">
         <h2>Ask River Watch</h2>
-        <span class="section-note">Select a preset prompt or enter a custom question</span>
+        <span class="section-sub">Duty Officer &amp; Area Manager prompts</span>
       </div>
-      <div class="panel">
-        <label for="questionInput">Question for Duty Officer / Area Manager</label>
+      <div class="card">
+        <label for="questionInput">Your Question</label>
         <textarea id="questionInput">What is tonight's plan?</textarea>
 
         <div class="actions-row quick-q">
-          <button type="button" class="pill active" data-q="What is tonight's plan?">Tonight's plan</button>
-          <button type="button" class="pill" data-q="Why is Fermoy at that level?">Why Fermoy?</button>
-          <button type="button" class="pill" data-q="What if the Suir at Clonmel reaches 150 m3/s?">Clonmel 150 m&sup3;/s</button>
-          <button type="button" class="pill" data-q="Which town should be first in line for a flood-defence study?">Area Manager study</button>
-          <button type="button" class="pill" data-q="Will my house in Mallow flood tonight?">Out of scope (house)</button>
+          <button type="button" class="chip active" data-q="What is tonight's plan?">Tonight's plan</button>
+          <button type="button" class="chip" data-q="Why is Fermoy at that level?">Why Fermoy?</button>
+          <button type="button" class="chip" data-q="What if the Suir at Clonmel reaches 150 m3/s?">Clonmel 150 m&sup3;/s</button>
+          <button type="button" class="chip" data-q="Which town should be first in line for a flood-defence study?">Area Manager study</button>
+          <button type="button" class="chip" data-q="Will my house in Mallow flood tonight?">Out of scope (house)</button>
         </div>
 
         <div class="actions-row">
-          <button id="askBtn" type="button">Fetch Live Data &amp; Answer</button>
-          <button id="rulesOnlyBtn" type="button" class="outline">Compute Rules Only (No AI Call)</button>
-          <button id="copyBriefBtn" type="button" class="outline">Copy Briefing</button>
+          <button id="askBtn" type="button" class="primary">Fetch Live Data &amp; Answer</button>
+          <button id="rulesOnlyBtn" type="button" class="secondary">Compute Rules Only (No AI Call)</button>
+          <button id="copyBriefBtn" type="button" class="secondary">Copy Briefing</button>
           <span id="copyStatus" class="muted"></span>
         </div>
       </div>
     </section>
 
     <section id="response" class="section">
-      <div class="section-head">
+      <div class="section-header">
         <h2>Recommendation</h2>
-        <span id="statusMsg" class="section-note">Ready</span>
+        <span id="statusMsg" class="section-sub">Ready</span>
       </div>
-      <div id="aiAnswer" class="response-card muted">No question asked yet. Click "Fetch Live Data &amp; Answer" or "Compute Rules Only".</div>
+      <div class="card">
+        <div id="aiAnswer" class="answer-panel muted">No question asked yet. Run "Fetch Live Data &amp; Answer" or "Compute Rules Only".</div>
+      </div>
     </section>
 
     <section id="plan" class="section">
-      <div class="section-head">
-        <h2>Computed Town Plan &amp; Working</h2>
-        <span id="crewSummary" class="section-note">Crews: Clonmel [None] | Mallow [None] | Athlone [None]</span>
+      <div class="section-header">
+        <h2>Town Plan, Map &amp; Working</h2>
+        <span id="crewSummary" class="section-sub">Crews: Clonmel [None] | Mallow [None] | Athlone [None]</span>
       </div>
 
-      <div class="stats-strip">
-        <div class="stat-tile">
-          <div id="kpiBarriers" class="stat-num" style="color:var(--barriers-ink);">0</div>
-          <div class="stat-lbl">Towns at Barriers</div>
+      <div class="card">
+        <div class="kpi-grid">
+          <div class="kpi-card k-barriers">
+            <div id="kpiBarriers" class="kpi-val" style="color:var(--barriers-ink);">0</div>
+            <div class="kpi-lbl">Barriers Towns</div>
+          </div>
+          <div class="kpi-card k-standby">
+            <div id="kpiStandby" class="kpi-val" style="color:var(--standby-ink);">0</div>
+            <div class="kpi-lbl">Standby Towns</div>
+          </div>
+          <div class="kpi-card k-normal">
+            <div id="kpiNormal" class="kpi-val" style="color:var(--normal-ink);">0</div>
+            <div class="kpi-lbl">Normal Towns</div>
+          </div>
+          <div class="kpi-card k-overrides">
+            <div id="kpiOverrides" class="kpi-val" style="color:#1d4ed8;">0</div>
+            <div class="kpi-lbl">Active Sheet Overrides</div>
+          </div>
         </div>
-        <div class="stat-tile">
-          <div id="kpiStandby" class="stat-num" style="color:var(--standby-ink);">0</div>
-          <div class="stat-lbl">Towns at Standby</div>
+
+        <div id="workingSummary" class="working-panel muted">
+          Run a query to view the step-by-step working, sources, dates/windows, overrides, crew ranking, and Area Manager study figures.
         </div>
-        <div class="stat-tile">
-          <div id="kpiNormal" class="stat-num" style="color:var(--normal-ink);">0</div>
-          <div class="stat-lbl">Towns at Normal</div>
+
+        <div id="townInspector" class="inspector-panel muted">
+          <strong>Town Inspector:</strong> Click any row in the table or marker on the map to inspect its flow numbers, 95th/99th percentiles, 9-winter event history, county FIPS codes, and live Sheet assets.
         </div>
-        <div class="stat-tile">
-          <div id="kpiOverrides" class="stat-num">0</div>
-          <div class="stat-lbl">Active Sheet Overrides</div>
+
+        <div id="townMap"></div>
+
+        <div class="filter-bar">
+          <button type="button" class="chip active filter-pill" data-filter="ALL">All (8)</button>
+          <button type="button" class="chip filter-pill" data-filter="Barriers">Barriers</button>
+          <button type="button" class="chip filter-pill" data-filter="Standby">Standby</button>
+          <button type="button" class="chip filter-pill" data-filter="Normal">Normal</button>
+          <button type="button" class="chip filter-pill" data-filter="EXCEPTIONS">Flags / Overrides / Warnings</button>
+          <input id="townSearch" type="search" placeholder="Search town, river, county..." />
         </div>
-      </div>
 
-      <div id="workingSummary" class="working-card muted">
-        Run a query to view the step-by-step working, data sources, forecast window dates, active overrides, crew assignment decisions, and 9-winter Area Manager figures.
-      </div>
-
-      <div id="townInspector" class="inspector-card muted">
-        <strong>Town Inspector:</strong> Click any row in the table or marker on the map to view full figures, county FIPS codes, assets, and historical winter counts for that town.
-      </div>
-
-      <div id="townMap"></div>
-
-      <div class="filter-row">
-        <button type="button" class="pill active filter-pill" data-filter="ALL">All (8)</button>
-        <button type="button" class="pill filter-pill" data-filter="Barriers">Barriers</button>
-        <button type="button" class="pill filter-pill" data-filter="Standby">Standby</button>
-        <button type="button" class="pill filter-pill" data-filter="Normal">Normal</button>
-        <button type="button" class="pill filter-pill" data-filter="EXCEPTIONS">Flags / Overrides / Warnings</button>
-        <input id="townSearch" type="search" placeholder="Filter by town, river, county..." />
-      </div>
-
-      <div class="table-wrap">
-        <table id="planTable">
-          <thead>
-            <tr>
-              <th>Town (River / County)</th>
-              <th>Forecast Peak (m&sup3;/s)</th>
-              <th>95th / 99th (m&sup3;/s)</th>
-              <th>Base &rarr; Final Level</th>
-              <th>Warnings &amp; Overrides</th>
-              <th>Crew / Action &amp; Notes</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+        <div class="table-box">
+          <table id="planTable">
+            <thead>
+              <tr>
+                <th>Town (River / County)</th>
+                <th>Forecast Peak (m&sup3;/s)</th>
+                <th>95th / 99th (m&sup3;/s)</th>
+                <th>Base &rarr; Final Level</th>
+                <th>Warnings &amp; Overrides</th>
+                <th>Crew / Action &amp; Notes</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section id="settings" class="section" style="border-bottom:none;">
-      <div class="section-head">
+    <section id="settings" class="section">
+      <div class="section-header">
         <h2>Settings (Browser Local Storage Only)</h2>
-        <span class="section-note">API keys stay in your browser and are never stored in code</span>
+        <span class="section-sub">API keys stay in your browser only; never hardcoded</span>
       </div>
-      <div class="panel">
+      <div class="card">
         <div class="grid-2">
           <div>
             <label for="sheetCsvUrl">Published Google Sheet CSV URL</label>
@@ -464,8 +498,8 @@
           </div>
         </div>
         <div class="actions-row">
-          <button id="saveSettingsBtn" type="button">Save Settings</button>
-          <button id="forgetKeyBtn" type="button" class="outline">Forget Key</button>
+          <button id="saveSettingsBtn" type="button" class="primary">Save Settings</button>
+          <button id="forgetKeyBtn" type="button" class="secondary">Forget Key</button>
         </div>
       </div>
     </section>
@@ -497,7 +531,7 @@ const CREW_AREAS = {
 
 const LEVEL_RANK = { Normal: 0, Standby: 1, Barriers: 2 };
 const RANK_TO_LEVEL = ["Normal", "Standby", "Barriers"];
-const LEVEL_COLORS = { Normal: "#15803d", Standby: "#b45309", Barriers: "#b91c1c" };
+const LEVEL_COLORS = { Normal: "#166534", Standby: "#92400e", Barriers: "#9f1239" };
 
 let latestPlan = null;
 let activeFilter = "ALL";
@@ -904,7 +938,7 @@ function renderTownMap(plan) {
       const lon = t.grid_coords?.lon;
       if (typeof lat !== "number" || typeof lon !== "number") continue;
 
-      const color = LEVEL_COLORS[t.final_level] || "#000000";
+      const color = LEVEL_COLORS[t.final_level] || "#6d28d9";
       const marker = L.circleMarker([lat, lon], {
         radius: selectedTownName === t.town ? 12 : 9,
         color: "#ffffff",
